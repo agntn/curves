@@ -67,7 +67,7 @@ catalogs:
     zod: 4.6.7
   dev:
     "@agntn/ox": 0.1.0
-    "@earendil-works/pi-coding-agent": 1.6.0
+    "@earendil-works/pi-coding-agent": 1.6.1
     "@iconify-json/lucide": 1.2.160
     "@iconify-json/simple-icons": 1.2.104
     "@iconify-json/token": 1.2.44
