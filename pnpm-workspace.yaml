@@ -54,7 +54,7 @@ catalog:
 catalogs:
   deps:
     "@agntn/hashes": 0.7.3
-    "@agntn/tools": 0.3.1
+    "@agntn/tools": 0.3.3
     "@modelcontextprotocol/sdk": 1.30.1
     "@modelcontextprotocol/server": 2.2.0
     "@nuxtjs/mcp-toolkit": 0.23.0
