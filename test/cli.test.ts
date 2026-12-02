@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
@@ -607,7 +608,13 @@ describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))("curves mcp from the bu
       const client = await connect(extra, mode);
       try {
         const subscription = await client.listen({ toolsListChanged: true });
+        const open = Symbol("open");
+        expect(await Promise.race([subscription.closed, delay(500, open)])).toBe(open);
+        expect(await client.callTool({ name: "curves_compute", arguments: count })).toMatchObject(
+          counted,
+        );
         await subscription.close();
+        expect(await subscription.closed).toBe("local");
       } finally {
         await client.close();
       }
