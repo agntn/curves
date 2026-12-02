@@ -17,6 +17,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { describe, expect, it } from "vite-plus/test";
 import pkg from "../package.json" with { type: "json" };
 import { serverInfo } from "../src/server-info.ts";
+import { curvesTools } from "../src/tools.ts";
 import {
   nobleEdges as schnorrEdges,
   nobleSignatures as schnorrSignatures,
@@ -487,6 +488,50 @@ async function checkoutServer(
   return { checkout, client };
 }
 
+/** Counting y² = x³ + 2x + 2 over F17, minus the `_meta` that 2026 tacks on. */
+const counted = {
+  content: [{ type: "text", text: JSON.stringify({ operation: "count", count: "19" }) }],
+};
+
+/** Both builds of `curves mcp`, each met by a 2026 client and by a 2025 one. */
+const sessions = [
+  { client: "2026", from: "source", env: {}, mode: { pin: "2026-07-28" }, era: /^2026-07-28$/u },
+  {
+    client: "2026",
+    from: "bundle",
+    env: { CURVES_DIST: "1" },
+    mode: { pin: "2026-07-28" },
+    era: /^2026-07-28$/u,
+  },
+  { client: "2025", from: "source", env: {}, mode: "legacy", era: /^2025-/u },
+  { client: "2025", from: "bundle", env: { CURVES_DIST: "1" }, mode: "legacy", era: /^2025-/u },
+] as const;
+
+/**
+ * Connects a client of one protocol era to the built bin.
+ * @param extraEnv - Environment on top of the shared one.
+ * @param mode - `legacy` opens with initialize, a pin with `server/discover`.
+ * @returns {Promise<Client>} The connected client.
+ */
+async function connect(
+  extraEnv: Readonly<Record<string, string>>,
+  mode: "legacy" | Readonly<{ pin: string }>,
+) {
+  const client = new Client(
+    { name: "curves-test", version: "1.0.0" },
+    { versionNegotiation: { mode } },
+  );
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [join(root, "dist/cli.mjs"), "mcp"],
+      env: { ...env, ...extraEnv },
+      stderr: "ignore",
+    }),
+  );
+  return client;
+}
+
 describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))("curves mcp from the built bin", () => {
   it("serves the live source inside a checkout", () => {
     expect(serve(root)).toMatchObject(served("source"));
@@ -495,6 +540,39 @@ describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))("curves mcp from the bu
   it("keeps the bundle under CURVES_DIST=1", () => {
     expect(serve(root, { CURVES_DIST: "1" })).toMatchObject(served("bundle"));
   });
+
+  it.each(sessions)(
+    "answers a $client client from the $from",
+    async ({ env: extra, mode, era }) => {
+      const client = await connect(extra, mode);
+      try {
+        expect(client.getNegotiatedProtocolVersion()).toMatch(era);
+        const { tools } = await client.listTools();
+        expect(tools.map((tool) => tool.name)).toEqual(curvesTools.map((tool) => tool.name));
+        expect(
+          await client.callTool({
+            name: "curves_compute",
+            arguments: { operation: "count", a: "2", b: "2", p: "17" },
+          }),
+        ).toMatchObject(counted);
+      } finally {
+        await client.close();
+      }
+    },
+  );
+
+  it.each(sessions.filter(({ client }) => client === "2026"))(
+    "keeps a 2026 subscription open from the $from",
+    async ({ env: extra, mode }) => {
+      const client = await connect(extra, mode);
+      try {
+        const subscription = await client.listen({ toolsListChanged: true });
+        await subscription.close();
+      } finally {
+        await client.close();
+      }
+    },
+  );
 
   it("keeps the bundle when the package sits under node_modules", () => {
     // Node refuses to strip types there, so a copy that ships `src` still takes the bundle.
