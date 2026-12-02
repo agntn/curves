@@ -493,6 +493,15 @@ const counted = {
   content: [{ type: "text", text: JSON.stringify({ operation: "count", count: "19" }) }],
 };
 
+/** The two builds `curves mcp` can serve, and the switch that picks each. */
+const builds = [
+  { from: "source", env: {} },
+  { from: "bundle", env: { CURVES_DIST: "1" } },
+] as const;
+
+/** Counting points on y² = x³ + 2x + 2 over F17. */
+const count = { operation: "count", a: "2", b: "2", p: "17" };
+
 /** Both builds of `curves mcp`, each met by a 2026 client and by a 2025 one. */
 const sessions = [
   { client: "2026", from: "source", env: {}, mode: { pin: "2026-07-28" }, era: /^2026-07-28$/u },
@@ -560,6 +569,37 @@ describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))("curves mcp from the bu
       }
     },
   );
+
+  it.each(builds)("keeps 2026 after a bare notification, from the $from", ({ env: extra }) => {
+    const meta = {
+      "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+      "io.modelcontextprotocol/clientInfo": { name: "curves-test", version: "1.0.0" },
+      "io.modelcontextprotocol/clientCapabilities": {},
+    };
+    const lines = [
+      { jsonrpc: "2.0", id: 1, method: "server/discover", params: { _meta: meta } },
+      { jsonrpc: "2.0", method: "notifications/roots/list_changed", params: {} },
+      {
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/call",
+        params: { name: "curves_compute", arguments: count, _meta: meta },
+      },
+    ];
+    const { stdout } = spawnSync(process.execPath, [join(root, "dist/cli.mjs"), "mcp"], {
+      encoding: "utf8",
+      env: { ...env, ...extra },
+      input: lines.map((line) => `${JSON.stringify(line)}\n`).join(""),
+      timeout: 20_000,
+    });
+    const replies = stdout
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as unknown);
+    expect(replies.find((reply) => (reply as { id?: unknown }).id === 2)).toMatchObject({
+      result: { ...counted, resultType: "complete" },
+    });
+  });
 
   it.each(sessions.filter(({ client }) => client === "2026"))(
     "keeps a 2026 subscription open from the $from",
