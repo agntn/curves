@@ -36,15 +36,15 @@ function servesSource(): boolean {
 }
 
 /**
- * Serves the live `createMcpServer` over stdio, so an edit costs a restart, not a build. The URL
- * is built at runtime, so the bundler leaves `src` out.
- * @returns {Promise<void>} Once the server is connected.
+ * Serves the live `createMcpServer` over stdio to 2025 and 2026 clients alike, so an edit costs a
+ * restart, not a build. The URL is built at runtime, so the bundler leaves `src` out.
+ * @returns {Promise<void>} Once the server listens.
  */
 async function serveSource(): Promise<void> {
   const module: unknown = await import(sourceMcp.href);
   if (!isMcpModule(module)) throw new TypeError("The MCP module has no createMcpServer");
-  const { StdioServerTransport } = await import("@modelcontextprotocol/server/stdio");
-  await module.createMcpServer().connect(new StdioServerTransport());
+  const { serveStdio } = await import("@agntn/tools/stdio");
+  serveStdio(() => module.createMcpServer());
 }
 
 /**

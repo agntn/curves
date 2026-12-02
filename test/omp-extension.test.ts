@@ -29,6 +29,8 @@ import {
 } from "./fixtures/omp-host.ts";
 
 const CONTROL_BYTES = /[\u0000-\u001F\u007F-\u009F]/;
+/** The answer sits on its own line under the status, so a result keeps LF and nothing else. */
+const CONTROL_BYTES_BUT_LF = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/;
 
 async function registerComputeTool(): Promise<ToolDefinition> {
   return (await registerOmpExtension(curvesExtension)).tool("curves_compute");
@@ -203,9 +205,9 @@ describe("omp curves extension", () => {
       tool.renderResult?.(result, { expanded: false, isPartial: false }, theme),
     );
 
-    expect(text).not.toMatch(CONTROL_BYTES);
+    expect(text).not.toMatch(CONTROL_BYTES_BUT_LF);
     expect(text).toBe(
-      "success:status.done accent(Compute on a Curve) accent([read]) dim(order 19 | note x)",
+      "success:status.done accent(Compute on a Curve) accent([read]) dim(order 19 | note x)\ntoolOutput(ok)",
     );
   });
 
@@ -217,6 +219,8 @@ describe("omp curves extension", () => {
       tool.renderResult?.(result, { expanded: false, isPartial: false }, theme),
     );
 
-    expect(text).toBe("error:status.error accent(Compute on a Curve) accent([read])");
+    expect(text).toBe(
+      "error:status.error accent(Compute on a Curve) accent([read])\ntoolOutput(boom)",
+    );
   });
 });
