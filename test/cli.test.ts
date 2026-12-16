@@ -679,6 +679,29 @@ describe.skipIf(!existsSync(join(root, "dist/cli.mjs")))("curves mcp from the bu
     }
   });
 
+  it("lets progress through the restart guard", async () => {
+    const { checkout, client } = await checkoutServer({
+      "tools.ts": (tools) => `${tools}
+const countPoints = computeTool.execute;
+computeTool.execute = (args, context) => {
+  context.progress?.("Counting points");
+  return countPoints(args, context);
+};`,
+    });
+    try {
+      const updates: unknown[] = [];
+      const result = await client.callTool(
+        { name: "curves_compute", arguments: count },
+        { onprogress: (update) => updates.push(update) },
+      );
+      expect(updates).toMatchObject([{ progress: 1, message: "Counting points" }]);
+      expect(result).toMatchObject(counted);
+    } finally {
+      await client.close();
+      rmSync(checkout, { recursive: true, force: true });
+    }
+  });
+
   it("refuses calls when a pull lands while src/ is still loading", async () => {
     /** A module of the static graph writes into `src/` as it loads, the way a pull would. */
     const { checkout, client } = await checkoutServer({

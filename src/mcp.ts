@@ -1,7 +1,6 @@
 import {
   callTool as callListedTool,
   createMcpServer as createToolServer,
-  errorResult,
   listTools,
 } from "@agntn/tools/mcp";
 import type { CallToolResult, Server, Tool } from "@modelcontextprotocol/server";
@@ -55,15 +54,9 @@ export function callTool(
  * @returns {Server} Unconnected MCP server.
  */
 export function createMcpServer(): Server {
-  const server = createToolServer(serverInfo, curvesTools);
-  if (!changed) return server;
-
-  server.setRequestHandler("tools/call", async (request, ctx) => {
-    if (changed()) return errorResult(restart);
-    const result = await callTool(request.params.name, request.params.arguments, {
-      signal: ctx.mcpReq.signal,
-    });
-    return changed() ? errorResult(restart) : result;
-  });
-  return server;
+  return createToolServer(
+    serverInfo,
+    curvesTools,
+    changed ? { refuse: () => (changed() ? restart : undefined) } : undefined,
+  );
 }
