@@ -3,7 +3,7 @@ import { sha1 } from "@agntn/hashes/sha1";
 import { sha224, sha256, sha384, sha512 } from "@agntn/hashes/sha2";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { createMcpServer } from "../src/mcp.ts";
+import { callTool, createMcpServer } from "../src/mcp.ts";
 import type { NonceHash } from "../src/p256.ts";
 import { serverInfo } from "../src/server-info.ts";
 import {
@@ -160,6 +160,20 @@ const paar = { a: "2", b: "2", p: "17" };
 const { g, gUncompressed, twoG, threeG, minusG } = secp256k1Vectors;
 const [signed] = nobleSignatures;
 if (signed === undefined) throw new Error("The noble fixture lost its first signature");
+
+describe("direct MCP calls", () => {
+  it("reports a missing tool without throwing", async () => {
+    expect(failure(await callTool("missing", {}))).toBe('Unknown curves tool: "missing"');
+  });
+
+  it("returns the caller's abort reason instead of a result", async () => {
+    const signal = AbortSignal.abort(new Error("caller cancelled"));
+    const args = { ...paar, operation: "lift", x: "5" };
+    const response = await callTool("curves_compute", args, { signal });
+
+    expect(failure(response)).toBe("curves_compute failed: caller cancelled");
+  });
+});
 
 describe("curves MCP server", () => {
   it("introduces itself with a description and icons the site serves", async () => {
