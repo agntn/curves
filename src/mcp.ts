@@ -37,13 +37,13 @@ export function callTool(
   args: unknown,
   options: Readonly<CallToolOptions> = {},
 ): Promise<CallToolResult> {
-  return callListedTool(
-    { name: "curves" },
-    curvesTools,
+  return callListedTool({
+    info: { name: "curves" },
+    tools: curvesTools,
     name,
     args,
-    options.signal === undefined ? {} : { signal: options.signal },
-  );
+    context: options,
+  });
 }
 
 /**
