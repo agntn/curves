@@ -56,7 +56,6 @@ export default async function curvesExtension(pi: ExtensionAPI): Promise<void> {
   pi.setLabel("Curves");
   const { curvesTools } = await loadTools();
   registerOmpTools(pi, curvesTools, {
-    Text: pi.pi.Text,
     renderers: {
       curves_compute: answerRenderer,
       curves_secp256k1_compute: answerRenderer,

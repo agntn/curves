@@ -38,8 +38,10 @@ async function registerComputeTool(): Promise<ToolDefinition> {
 
 const paar = { a: "2", b: "2", p: "17" };
 
-function renderedText(component: unknown): string {
-  return (component as { text: string }).text;
+function renderedText(
+  component: Readonly<{ render(width: number): readonly string[] }> | undefined,
+): string {
+  return component?.render(200).join("\n") ?? "";
 }
 
 describe("omp curves extension", () => {
@@ -96,6 +98,21 @@ describe("omp curves extension", () => {
     expect(host.tool("curves_ed448_compute").parameters).toEqual(wireSchema(ed448ComputeTool));
   });
 
+  it("draws both rows for every tool without a host Text component", async () => {
+    const host = await registerOmpExtension(curvesExtension);
+    const view = { expanded: false, isPartial: false };
+    const result = { content: [{ type: "text" as const, text: "answer" }] };
+
+    for (const tool of host.tools.values()) {
+      expect(renderedText(tool.renderCall?.({ operation: "count" }, view, theme))).toContain(
+        `accent(${tool.label})`,
+      );
+      expect(renderedText(tool.renderResult?.(result, view, theme))).toContain(
+        `accent(${tool.label}) accent([read])\ntoolOutput(answer)`,
+      );
+    }
+  });
+
   it("refuses what the shared schema rejects", async () => {
     const tool = await registerComputeTool();
 
@@ -126,8 +143,8 @@ describe("omp curves extension", () => {
   });
 
   it.each([
-    [false, undefined, "success:status.done"],
-    [true, undefined, "muted:status.pending"],
+    [false, undefined, "success(status.done)"],
+    [true, undefined, "muted(status.pending)"],
     [true, 3, "frame-1"],
   ] as const)(
     "draws the call status with the host theme (partial=%s, frame=%s)",
@@ -155,7 +172,7 @@ describe("omp curves extension", () => {
     );
 
     expect(text).not.toMatch(CONTROL_BYTES);
-    expect(text).toBe("success:status.done accent(Compute on a Curve): muted(appname next)");
+    expect(text).toBe("success(status.done) accent(Compute on a Curve): muted(appname next)");
   });
 
   it("replaces line separators and format characters in renderCall", async () => {
@@ -167,7 +184,7 @@ describe("omp curves extension", () => {
     );
 
     expect(text).toBe(
-      "success:status.done accent(Compute on a Curve): muted(safe forged line evil tail)",
+      "success(status.done) accent(Compute on a Curve): muted(safe forged line evil tail)",
     );
   });
 
@@ -191,7 +208,7 @@ describe("omp curves extension", () => {
       tool.renderCall?.({ operation: 42 }, { expanded: false, isPartial: true }, theme),
     );
 
-    expect(text).toBe("muted:status.pending accent(Compute on a Curve): muted(42)");
+    expect(text).toBe("muted(status.pending) accent(Compute on a Curve): muted(42)");
   });
 
   it("sanitizes result data in renderResult and keeps the read badge", async () => {
@@ -207,7 +224,7 @@ describe("omp curves extension", () => {
 
     expect(text).not.toMatch(CONTROL_BYTES_BUT_LF);
     expect(text).toBe(
-      "success:status.done accent(Compute on a Curve) accent([read]) dim(order 19 | note x)\ntoolOutput(ok)",
+      "success(status.done) accent(Compute on a Curve) accent([read]) dim(order 19 | note x)\ntoolOutput(ok)",
     );
   });
 
@@ -220,7 +237,7 @@ describe("omp curves extension", () => {
     );
 
     expect(text).toBe(
-      "error:status.error accent(Compute on a Curve) accent([read])\ntoolOutput(boom)",
+      "error(status.error) accent(Compute on a Curve) accent([read])\ntoolOutput(boom)",
     );
   });
 });
