@@ -2,6 +2,7 @@
 
 export {
   MAX_COUNTED_PRIME,
+  MAX_DER_BYTES,
   MAX_FILTERED_PRIME,
   MAX_LOG_ORDER,
   MAX_ORDER_PRIME,
@@ -37,6 +38,8 @@ export const SECP256K1_OPERATIONS = [
   "nonce",
   "verify",
   "recover",
+  "from-der",
+  "to-der",
 ] as const;
 
 export type Secp256k1Operation = (typeof SECP256K1_OPERATIONS)[number];

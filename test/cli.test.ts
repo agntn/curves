@@ -112,6 +112,27 @@ describe("curves CLI", () => {
     });
   });
 
+  it("converts DER without a key or digest, reserving --lax for from-der", () => {
+    const signature = "80".padStart(64, "0") + "01".padStart(64, "0");
+    const flags = ["secp256k1", "from-der", "--der", "30080203000080020101"];
+    expect(run(...flags)).toMatchObject({
+      code: 1,
+      stderr: "Unnecessary leading zero in DER integer\n",
+    });
+    expect(run(...flags, "--lax")).toMatchObject({
+      code: 0,
+      stdout: `{"operation":"from-der","signature":"${signature}"}\n`,
+    });
+    expect(run("p256", "to-der", "--signature", signature)).toMatchObject({
+      code: 0,
+      stdout: '{"operation":"to-der","der":"300702020080020101"}\n',
+    });
+    expect(run("p256", "to-der", "--signature", signature, "--lax")).toMatchObject({
+      code: 1,
+      stderr: "to-der does not take lax\n",
+    });
+  });
+
   it("verifies an ECDSA signature and recovers its key from flags", () => {
     const { digest, signature, recovery, publicKey } = signed;
     const signedDigest = ["--digest", digest, "--signature", signature];

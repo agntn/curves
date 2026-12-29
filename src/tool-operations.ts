@@ -108,13 +108,18 @@ export type CurveDetails =
 /** What the secp256k1 tool computes, by operation. */
 export type Secp256k1Details =
   | {
-      operation: Exclude<Secp256k1Operation, "lift" | "check" | "sign" | "nonce" | "verify">;
+      operation: Exclude<
+        Secp256k1Operation,
+        "lift" | "check" | "sign" | "nonce" | "verify" | "from-der" | "to-der"
+      >;
       point: string;
     }
   | { operation: "lift"; even: string; odd: string }
   | { operation: "check"; onCurve: boolean }
   | { operation: "sign"; signature: string; recovery: number; publicKey: string }
   | { operation: "nonce"; nonce: string }
+  | { operation: "from-der"; signature: string }
+  | { operation: "to-der"; der: string }
   | { operation: "verify"; valid: boolean };
 
 /** What the P-256 tool computes: the same answers as secp256k1, signatures included. */
@@ -525,6 +530,8 @@ const SECP256K1_ARGUMENTS: Readonly<Record<Secp256k1Operation, readonly string[]
   nonce: ["secret", "digest", "hash"],
   verify: ["point", "digest", "signature", "lowS"],
   recover: ["digest", "signature", "recovery", "compressed"],
+  "from-der": ["der", "lax"],
+  "to-der": ["signature"],
 };
 
 /** P-256 and the other SEC 1 curves take what secp256k1 takes, operation by operation. */
@@ -544,6 +551,8 @@ interface Sec1Module {
   readonly signingNonce: typeof secp256k1.signingNonce;
   readonly verify: typeof secp256k1.verify;
   readonly recoverPublicKey: typeof secp256k1.recoverPublicKey;
+  readonly fromDer: typeof secp256k1.fromDer;
+  readonly toDer: typeof secp256k1.toDer;
 }
 
 /** A SEC 1 curve tool's arguments, read for one operation. */
@@ -668,6 +677,17 @@ function sec1Computations(
         ...encoding,
       }),
     }),
+    "from-der": ({ args, text }) => {
+      const lax = args["lax"];
+      if (lax !== undefined && typeof lax !== "boolean") {
+        throw new TypeError("lax must be a boolean");
+      }
+      return {
+        operation: "from-der",
+        signature: curve.fromDer(text("der"), { lax: lax === true }),
+      };
+    },
+    "to-der": ({ text }) => ({ operation: "to-der", der: curve.toDer(text("signature")) }),
   };
 }
 

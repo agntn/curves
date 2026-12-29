@@ -38,6 +38,8 @@ type Field =
   | "message"
   | "encoding"
   | "signature"
+  | "der"
+  | "lax"
   | "digest"
   | "recovery"
   | "lowS"
@@ -57,6 +59,15 @@ export interface Operation {
   /** The keys `source` picks from, the first one by default. */
   readonly sources?: readonly KeySource[];
   readonly about: string;
+}
+
+/** A DER integer can be a byte longer than a scalar. */
+function derOperations(tool: PlaygroundTool): Operation[] {
+  const command = COMMANDS[tool];
+  return [
+    { key: `${command}:from-der`, tool, op: "from-der", takes: ["der", "lax"], about: "Unpack DER for verify. That 00 before 80 keeps the integer positive." },
+    { key: `${command}:to-der`, tool, op: "to-der", takes: ["signature"], about: "Write r and s as DER. Even a high s gets to stay." },
+  ];
 }
 
 /** Every operation of every tool, in the order the tools list them. */
@@ -81,6 +92,7 @@ export const OPERATIONS: readonly Operation[] = [
   { key: "secp256k1:nonce", tool: "curves_secp256k1_compute", op: "nonce", takes: ["secret", "digest"], about: "Read the secp256k1 signing nonce. It belongs in test vectors, not public logs. Anyone with it and the signature can walk away with the key." },
   { key: "secp256k1:verify", tool: "curves_secp256k1_compute", op: "verify", takes: ["point", "digest", "signature", "lowS"], about: "Check whether a key signed a digest. G didn't. The block 170 chip loads Satoshi's key, which did." },
   { key: "secp256k1:recover", tool: "curves_secp256k1_compute", op: "recover", takes: ["digest", "signature", "recovery", "compressed"], about: "Recover a verifying key from a digest, signature and id. For block 170, ids 0 and 1 both verify, but only 1 is Satoshi's." },
+  ...derOperations("curves_secp256k1_compute"),
   { key: "bip340:keypair", tool: "curves_bip340_compute", op: "keypair", takes: ["secret"], about: "A 32-byte secret in, the x-only key out. y doesn't make the trip, it's whichever one is even." },
   { key: "bip340:sign", tool: "curves_bip340_compute", op: "sign", takes: ["secret", "message", "random"], about: "Sign the BIP340 way. Leave random empty and fresh bytes go in, so every signature differs and all of them verify." },
   { key: "bip340:verify", tool: "curves_bip340_compute", op: "verify", takes: ["publicKey", "message", "signature"], about: "The pi message comes with a signature. Flip a bit and see what verify says." },
@@ -94,6 +106,7 @@ export const OPERATIONS: readonly Operation[] = [
   { key: "p256:nonce", tool: "curves_p256_compute", op: "nonce", takes: ["secret", "digest"], about: "Read the P-256 nonce k. The RFC sample's starts a6e3c57d. Keep k secret. With the signature, it's enough to compute the key." },
   { key: "p256:verify", tool: "curves_p256_compute", op: "verify", takes: ["point", "digest", "signature", "lowS"], about: "Check ECDSA over a digest. The default signature doesn't verify with G. The RFC 6979 key chip loads the key that does." },
   { key: "p256:recover", tool: "curves_p256_compute", op: "recover", takes: ["digest", "signature", "recovery", "compressed"], about: "Recover a P-256 public key from a signature and id. Id 0 finds the RFC key. Id 1 finds a stranger." },
+  ...derOperations("curves_p256_compute"),
   { key: "p384:add", tool: "curves_p384_compute", op: "add", takes: ["point", "other", "compressed"], about: "Add two P-384 points. The coordinates brought 48 bytes each." },
   { key: "p384:subtract", tool: "curves_p384_compute", op: "subtract", takes: ["point", "other", "compressed"], about: "Subtract one P-384 point from another. The result is another point." },
   { key: "p384:negate", tool: "curves_p384_compute", op: "negate", takes: ["point", "compressed"], about: "Same x, opposite y. In compressed form, only the prefix changes. Efficient, frankly." },
@@ -104,6 +117,7 @@ export const OPERATIONS: readonly Operation[] = [
   { key: "p384:nonce", tool: "curves_p384_compute", op: "nonce", takes: ["secret", "digest"], about: "Find the P-384 nonce k. The RFC sample's starts 94ed910d. It's a secret. Hand over k and the signature and the key follows." },
   { key: "p384:verify", tool: "curves_p384_compute", op: "verify", takes: ["point", "digest", "signature", "lowS"], about: "Check ECDSA over a digest. G didn't sign this one. The RFC 6979 key chip loads the key that did." },
   { key: "p384:recover", tool: "curves_p384_compute", op: "recover", takes: ["digest", "signature", "recovery", "compressed"], about: "Try a P-384 signature with a recovery id. Id 1 finds the RFC key. On P-256, that id finds another." },
+  ...derOperations("curves_p384_compute"),
   { key: "p521:add", tool: "curves_p521_compute", op: "add", takes: ["point", "other", "compressed"], about: "Add two P-521 points. Each coordinate gets 66 bytes." },
   { key: "p521:subtract", tool: "curves_p521_compute", op: "subtract", takes: ["point", "other", "compressed"], about: "Subtract one P-521 point from another. Order matters." },
   { key: "p521:negate", tool: "curves_p521_compute", op: "negate", takes: ["point", "compressed"], about: "Keep x and flip y. The compressed prefix does the talking." },
@@ -114,6 +128,7 @@ export const OPERATIONS: readonly Operation[] = [
   { key: "p521:nonce", tool: "curves_p521_compute", op: "nonce", takes: ["secret", "digest"], about: "Meet the P-521 nonce k. The RFC sample's starts 01dae2ea. Treat k as a secret. It and the signature give away the key." },
   { key: "p521:verify", tool: "curves_p521_compute", op: "verify", takes: ["point", "digest", "signature", "lowS"], about: "Check ECDSA over a digest. The default signature doesn't verify with G. The RFC 6979 key chip loads the key that did." },
   { key: "p521:recover", tool: "curves_p521_compute", op: "recover", takes: ["digest", "signature", "recovery", "compressed"], about: "Use an id to recover a P-521 public key. Id 0 finds the RFC key. Id 1 still verifies with another." },
+  ...derOperations("curves_p521_compute"),
   { key: "brainpoolp256r1:add", tool: "curves_brainpoolp256r1_compute", op: "add", takes: ["point", "other", "compressed"], about: "Add two brainpoolP256r1 points. G and 2G gives you a start." },
   { key: "brainpoolp256r1:subtract", tool: "curves_brainpoolp256r1_compute", op: "subtract", takes: ["point", "other", "compressed"], about: "Take one brainpoolP256r1 point away from another. Order matters." },
   { key: "brainpoolp256r1:negate", tool: "curves_brainpoolp256r1_compute", op: "negate", takes: ["point", "compressed"], about: "Flip y while keeping x. The compressed prefix changes." },
@@ -124,6 +139,7 @@ export const OPERATIONS: readonly Operation[] = [
   { key: "brainpoolp256r1:nonce", tool: "curves_brainpoolp256r1_compute", op: "nonce", takes: ["secret", "digest"], about: "See the brainpoolP256r1 nonce k for the given secret and digest. Guard k as a secret. With the signature, it gives away the key." },
   { key: "brainpoolp256r1:verify", tool: "curves_brainpoolp256r1_compute", op: "verify", takes: ["point", "digest", "signature", "lowS"], about: "Verify ECDSA over a digest. The default G fails. Load Wycheproof key for a matching key." },
   { key: "brainpoolp256r1:recover", tool: "curves_brainpoolp256r1_compute", op: "recover", takes: ["digest", "signature", "recovery", "compressed"], about: "Pick an id to recover a brainpoolP256r1 public key. Id 0 finds the Wycheproof key. Id 1 finds another that verifies." },
+  ...derOperations("curves_brainpoolp256r1_compute"),
   { key: "brainpoolp384r1:add", tool: "curves_brainpoolp384r1_compute", op: "add", takes: ["point", "other", "compressed"], about: "Add brainpoolP384r1 points. Try G and 2G for a start." },
   { key: "brainpoolp384r1:subtract", tool: "curves_brainpoolp384r1_compute", op: "subtract", takes: ["point", "other", "compressed"], about: "Subtract one brainpoolP384r1 point from another. The order matters." },
   { key: "brainpoolp384r1:negate", tool: "curves_brainpoolp384r1_compute", op: "negate", takes: ["point", "compressed"], about: "Keep x, flip y. The compressed prefix flips between 02 and 03." },
@@ -134,6 +150,7 @@ export const OPERATIONS: readonly Operation[] = [
   { key: "brainpoolp384r1:nonce", tool: "curves_brainpoolp384r1_compute", op: "nonce", takes: ["secret", "digest"], about: "Check the 48 byte brainpoolP384r1 nonce k. Keep it secret. Anyone with k and the signature can compute the secret key." },
   { key: "brainpoolp384r1:verify", tool: "curves_brainpoolp384r1_compute", op: "verify", takes: ["point", "digest", "signature", "lowS"], about: "The default G fails verification. Wycheproof key gives the signature its matching key." },
   { key: "brainpoolp384r1:recover", tool: "curves_brainpoolp384r1_compute", op: "recover", takes: ["digest", "signature", "recovery", "compressed"], about: "Test a brainpoolP384r1 signature with a recovery id. The Wycheproof key appears at 0. A different verifying key appears at 1." },
+  ...derOperations("curves_brainpoolp384r1_compute"),
   { key: "brainpoolp512r1:add", tool: "curves_brainpoolp512r1_compute", op: "add", takes: ["point", "other", "compressed"], about: "Add brainpoolP512r1 points. G and 2G make a good starting pair." },
   { key: "brainpoolp512r1:subtract", tool: "curves_brainpoolp512r1_compute", op: "subtract", takes: ["point", "other", "compressed"], about: "Order matters here. Swap the points and you change the subtraction." },
   { key: "brainpoolp512r1:negate", tool: "curves_brainpoolp512r1_compute", op: "negate", takes: ["point", "compressed"], about: "Flip y, keep x. The compressed prefix switches between 02 and 03." },
@@ -144,6 +161,7 @@ export const OPERATIONS: readonly Operation[] = [
   { key: "brainpoolp512r1:nonce", tool: "curves_brainpoolp512r1_compute", op: "nonce", takes: ["secret", "digest"], about: "Look at the 64 byte brainpoolP512r1 nonce k. k must stay secret. Pair it with the signature to compute the key." },
   { key: "brainpoolp512r1:verify", tool: "curves_brainpoolp512r1_compute", op: "verify", takes: ["point", "digest", "signature", "lowS"], about: "G fails with the default signature. The Wycheproof key gets a true." },
   { key: "brainpoolp512r1:recover", tool: "curves_brainpoolp512r1_compute", op: "recover", takes: ["digest", "signature", "recovery", "compressed"], about: "Find a brainpoolP512r1 public key from a signature and id. Id 0 gets the Wycheproof key. Id 1 gets a different key." },
+  ...derOperations("curves_brainpoolp512r1_compute"),
   { key: "sr25519:keypair", tool: "curves_sr25519_compute", op: "keypair", takes: ["source"], sources: ["seed", "secret"], about: "A 32-byte seed grows into a secret and a public key. A secret alone gives back its public key." },
   { key: "sr25519:sign", tool: "curves_sr25519_compute", op: "sign", takes: ["secret", "message", "encoding"], about: "Sign under the substrate context. Fresh randomness each time, so the bytes change and both still verify." },
   { key: "sr25519:verify", tool: "curves_sr25519_compute", op: "verify", takes: ["publicKey", "message", "encoding", "signature"], about: "Whether the key signed these bytes. A wrong signature is a plain false, not an error." },

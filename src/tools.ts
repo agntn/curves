@@ -27,6 +27,7 @@ import {
   MAX_CURVE_INTEGER_LENGTH,
   MAX_CONTEXT_LENGTH,
   MAX_CURVE_POINTS_SHOWN,
+  MAX_DER_BYTES,
   MAX_FILTERED_PRIME,
   MAX_LOG_ORDER,
   MAX_MESSAGE_LENGTH,
@@ -172,12 +173,34 @@ interface Sec1Curve {
   readonly hash: (typeof NONCE_HASHES)[number];
 }
 
+const SEC1_OPERATION =
+  "add and subtract take two points, negate and check take one, multiply takes a point and scalar, lift takes x. sign and nonce take secret and digest. verify takes point, digest and signature. recover takes digest, signature and recovery. from-der unpacks der, to-der packs signature";
+
+const DER_INPUT = Type.Optional(
+  Type.String({
+    maxLength: 2 * MAX_DER_BYTES,
+    pattern: "^(?:[0-9A-Fa-f]{2})*$",
+    description: "from-der only: DER signature as hex without 0x or a Bitcoin hash type byte",
+  }),
+);
+
+const LAX = Type.Optional(
+  Type.Boolean({
+    description:
+      "from-der only: read historical Bitcoin signatures with loose lengths, padding and signs. Default: false",
+  }),
+);
+
+const DER_GUIDE =
+  "from-der reads der into signature for verify or recover; to-der writes signature as der. Neither checks the signature";
+
 /** How every SEC 1 curve tool reads its point math and ECDSA; each adds its own line for verify. */
 const SEC1_GUIDELINES = [
   "add and subtract take point and other; negate takes point",
   "multiply takes point and scalar, hex from 1 to n - 1",
   "lift takes x and returns the even and the odd point",
   "check takes point and answers onCurve true or false",
+  DER_GUIDE,
   "sign takes secret and digest and returns signature, recovery and publicKey; hash names the hash behind digest when it isn't the curve's own",
   "nonce takes secret and digest and returns the k sign draws for them, with hash as sign reads it",
   "recover takes digest, signature and recovery and returns the point; with the id unknown, try 0 to 3 and compare with the key you expect",
@@ -192,6 +215,8 @@ type Sec1ComputeSchema = TObject<{
   secret: TOptional<TString>;
   x: TOptional<TString>;
   signature: TOptional<TString>;
+  der: TOptional<TString>;
+  lax: TOptional<TBoolean>;
   digest: TOptional<TString>;
   hash: TOptional<TString>;
   recovery: TOptional<TInteger>;
@@ -210,11 +235,10 @@ function sec1ComputeSchema(curve: Sec1Curve): Sec1ComputeSchema {
     {
       operation: Type.String({
         enum: [...curve.operations],
-        description:
-          "add and subtract take point and other, negate takes point, multiply takes point and scalar, lift takes x, check takes point and answers whether it lies on the curve, sign takes secret and digest, nonce takes the same and gives the k sign draws, verify takes point as the public key with digest and signature, recover takes digest, signature and recovery and gives the public key",
+        description: SEC1_OPERATION,
       }),
       point: sec1Point(
-        "Every operation but lift, sign, nonce and recover, required there; the public key for verify",
+        "Required for add, subtract, negate, multiply, check and verify. For verify, the public key",
         curve.bytes,
       ),
       other: sec1Point(
@@ -248,9 +272,11 @@ function sec1ComputeSchema(curve: Sec1Curve): Sec1ComputeSchema {
         Type.String({
           maxLength: 2 * digits,
           pattern: `^(?:[0-9A-Fa-f]{${2 * digits}})?$`,
-          description: `verify and recover only, required there: the ECDSA signature as r then s, ${2 * digits} hex digits without 0x. ${curve.signature}`,
+          description: `Required for verify, recover and to-der: r then s, ${2 * digits} hex digits without 0x. ${curve.signature}`,
         }),
       ),
+      der: DER_INPUT,
+      lax: LAX,
       digest: Type.Optional(
         Type.String({
           maxLength: 128,
@@ -269,7 +295,7 @@ function sec1ComputeSchema(curve: Sec1Curve): Sec1ComputeSchema {
       compressed: Type.Optional(
         Type.Boolean({
           description:
-            "Output SEC1 encoding, for every operation but check, nonce and verify; sign uses it for the public key. Default: true",
+            "Compress SEC1 output for add, subtract, negate, multiply, lift, sign and recover. Default: true",
         }),
       ),
     },
@@ -347,11 +373,10 @@ export const secp256k1ComputeSchema = Type.Object(
   {
     operation: Type.String({
       enum: [...SECP256K1_OPERATIONS],
-      description:
-        "add and subtract take point and other, negate takes point, multiply takes point and scalar, lift takes x, check takes point and answers whether it lies on the curve, sign takes secret and digest, nonce takes the same and gives the k sign draws, verify takes point as the public key with digest and signature, recover takes digest, signature and recovery and gives the public key",
+      description: SEC1_OPERATION,
     }),
     point: sec1Point(
-      "Every operation but lift, sign, nonce and recover, required there; the public key for verify",
+      "Required for add, subtract, negate, multiply, check and verify. For verify, the public key",
     ),
     other: sec1Point(
       "add and subtract only, required there: the point added to point or subtracted from it",
@@ -385,9 +410,11 @@ export const secp256k1ComputeSchema = Type.Object(
         maxLength: 128,
         pattern: "^(?:[0-9A-Fa-f]{128})?$",
         description:
-          "verify and recover only, required there: the ECDSA signature as r then s, 128 hex digits without 0x. Unpack a DER signature first",
+          "Required for verify, recover and to-der: r then s, 128 hex digits without 0x. For DER input use from-der",
       }),
     ),
+    der: DER_INPUT,
+    lax: LAX,
     digest: Type.Optional(
       Type.String({
         maxLength: 128,
@@ -407,7 +434,7 @@ export const secp256k1ComputeSchema = Type.Object(
     compressed: Type.Optional(
       Type.Boolean({
         description:
-          "Output SEC1 encoding, for every operation but check, nonce and verify; sign uses it for the public key. Default: true",
+          "Compress SEC1 output for add, subtract, negate, multiply, lift, sign and recover. Default: true",
       }),
     ),
   },
@@ -429,6 +456,7 @@ export const secp256k1ComputeTool = defineTool({
     "sign takes secret and digest and returns signature, recovery and publicKey; recovery is what recover takes, Ethereum's v is 27 plus it; hash names a digest's hash other than SHA-256",
     "nonce takes secret and digest and returns the k sign draws for them, with hash as sign reads it",
     "verify takes point, digest and signature and answers valid true or false; lowS refuses a high s",
+    DER_GUIDE,
     "recover takes digest, signature and recovery and returns the point; with the id unknown, try 0 to 3 and compare with the key you expect",
   ],
   effect: "read",
@@ -517,8 +545,7 @@ export const p256ComputeSchema = sec1ComputeSchema({
   bytes: 32,
   operations: P256_OPERATIONS,
   hash: CURVE_HASHES.p256,
-  signature:
-    "WebAuthn and X.509 send DER, so unpack it first; a JWS ES256 signature is r then s already",
+  signature: "Use from-der for WebAuthn and X.509. JWS ES256 already has r then s",
   digest:
     "Hash the message first, with SHA-256 for ES256 and WebAuthn; past 32 bytes only the leftmost 256 bits count",
 });
@@ -549,7 +576,7 @@ export const p384ComputeSchema = sec1ComputeSchema({
   bytes: 48,
   operations: P384_OPERATIONS,
   hash: CURVE_HASHES.p384,
-  signature: "X.509 sends DER, so unpack it first; a JWS ES384 signature is r then s already",
+  signature: "Use from-der for X.509. JWS ES384 already has r then s",
   digest:
     "Hash the message first, with SHA-384 for ES384; past 48 bytes only the leftmost 384 bits count",
 });
@@ -582,7 +609,7 @@ export const p521ComputeSchema = sec1ComputeSchema({
   hash: CURVE_HASHES.p521,
   x: ", the first two 00 or 01",
   signature:
-    "X.509 sends DER and OpenPGP two MPIs, so unpack r and s and pad each to 132 digits first; a JWS ES512 signature is r then s already",
+    "Use from-der for X.509. Pad OpenPGP's two MPIs to 132 digits each. JWS ES512 already has r then s",
   digest:
     "Hash the message first, with SHA-512 for ES512; every digest up to 64 bytes counts whole, since n has 521 bits",
 });
@@ -613,8 +640,7 @@ export const brainpoolP256r1ComputeSchema = sec1ComputeSchema({
   bytes: 32,
   operations: BRAINPOOLP256R1_OPERATIONS,
   hash: CURVE_HASHES.brainpoolP256r1,
-  signature:
-    "X.509 sends DER and OpenPGP two MPIs, so unpack r and s and pad each to 64 digits first",
+  signature: "Use from-der for X.509. Pad OpenPGP's two MPIs to 64 digits each",
   digest: "Hash the message first; past 32 bytes only the leftmost 256 bits count",
 });
 
@@ -644,8 +670,7 @@ export const brainpoolP384r1ComputeSchema = sec1ComputeSchema({
   bytes: 48,
   operations: BRAINPOOLP384R1_OPERATIONS,
   hash: CURVE_HASHES.brainpoolP384r1,
-  signature:
-    "X.509 sends DER and OpenPGP two MPIs, so unpack r and s and pad each to 96 digits first",
+  signature: "Use from-der for X.509. Pad OpenPGP's two MPIs to 96 digits each",
   digest:
     "Hash the message first, with SHA-384 as OpenPGP and TLS pair it; past 48 bytes only the leftmost 384 bits count",
 });
@@ -676,8 +701,7 @@ export const brainpoolP512r1ComputeSchema = sec1ComputeSchema({
   bytes: 64,
   operations: BRAINPOOLP512R1_OPERATIONS,
   hash: CURVE_HASHES.brainpoolP512r1,
-  signature:
-    "X.509 sends DER and OpenPGP two MPIs, so unpack r and s and pad each to 128 digits first",
+  signature: "Use from-der for X.509. Pad OpenPGP's two MPIs to 128 digits each",
   digest:
     "Hash the message first, with SHA-512, since OpenPGP wants a digest as wide as the curve. n has 512 bits, so all 64 bytes count",
 });

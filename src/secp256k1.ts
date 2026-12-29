@@ -4,6 +4,7 @@ export {
   addPoints,
   addScalars,
   convertPoint,
+  fromDer,
   INVALID_POINT,
   invertScalar,
   isOnCurve,
@@ -18,9 +19,11 @@ export {
   signingNonce,
   subtractPoints,
   subtractScalars,
+  toDer,
   verify,
 } from "./core/secp256k1.ts";
 export type {
+  DerOptions,
   LiftedPoints,
   NonceHash,
   PointEncodingOptions,

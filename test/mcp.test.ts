@@ -24,6 +24,7 @@ import {
   nobleSignatures as schnorrSignatures,
 } from "./fixtures/bip340.ts";
 import { highS, nobleEdges, nobleSignatures, pythonEcdsaNonces } from "./fixtures/ecdsa.ts";
+import { derSignatures } from "./fixtures/der.ts";
 import { rfc8032Keys, rfc8032Signatures, speccheck } from "./fixtures/ed25519.ts";
 import { rfc8032Signatures as ed448Signatures } from "./fixtures/ed448.ts";
 import { p256Rfc6979, p256Rfc6979Nonces, p256Vectors } from "./fixtures/p256.ts";
@@ -699,6 +700,22 @@ describe("curves MCP server", () => {
       publicKey: brainpoolP384r1Rfc7027.publicKeyA,
       vector: brainpoolP384r1Rfc6979[0],
     });
+  });
+
+  it("carries long DER sequences through MCP without changing their integers", async () => {
+    const client = await connectTestClient();
+    const name = "curves_brainpoolp512r1_compute";
+    const der = derSignatures.brainpoolp512r1;
+    const { signature } = brainpoolP512r1Signature;
+    const read = await client.callTool({ name, arguments: { operation: "from-der", der } });
+    expect(answer(read)).toEqual({ operation: "from-der", signature });
+    const write = await client.callTool({ name, arguments: { operation: "to-der", signature } });
+    expect(answer(write)).toEqual({ operation: "to-der", der });
+    const invalid = await client.callTool({
+      name,
+      arguments: { operation: "from-der", der: `${der}00` },
+    });
+    expect(failure(invalid)).toContain("Invalid DER sequence length");
   });
 
   it("computes on P-256 and verifies the ECDSA signatures RFC 6979 prints", async () => {

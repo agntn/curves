@@ -78,6 +78,10 @@ const x = ref(G.slice(2));
 const secpDigest = ref<string>(BLOCK_170.digest);
 const secpSignature = ref<string>(BLOCK_170.signature);
 const lowS = ref(false);
+const DER_SAMPLE = "300702020080020101";
+const der = ref(DER_SAMPLE);
+const lax = ref(false);
+watch(key, () => { lax.value = false; }, { flush: "sync" });
 /** The secp256k1 fields that are text, by the argument each one fills. */
 const SECP_FIELDS = { point: secpPoint, other: secpOther, scalar: secpScalar, secret: secpSecret, x, digest: secpDigest, signature: secpSignature } as const;
 const nistPoint = ref(NIST_G);
@@ -338,6 +342,10 @@ const toolArgs = computed(() => {
       if (limit.value.trim() !== "") args.limit = Number(limit.value);
     } else if (field === "recovery") {
       args.recovery = recovery.value;
+    } else if (field === "der") {
+      if (der.value.trim() !== "") args.der = der.value.trim();
+    } else if (field === "lax") {
+      if (lax.value) args.lax = true;
     } else if (field === "lowS") {
       if (lowS.value) args.lowS = true;
     } else if (!curve.value) {
@@ -413,6 +421,7 @@ const cliLine = computed(() => {
       if (name === "compressed") return " --no-compressed";
       if (name === "hard") return " --hard";
       if (name === "lowS") return " --low-s";
+      if (name === "lax") return " --lax";
       if (name === "zip215") return " --no-zip215";
       const text = typeof value === "object" && value !== null ? JSON.stringify(value) : String(value);
       return ` --${name.replaceAll(/[A-Z]/gu, (upper) => `-${upper.toLowerCase()}`)} ${shellArg(text)}`;
@@ -540,6 +549,11 @@ const view = computed(() => {
     icon = details.onCurve ? "i-lucide-circle-check" : "i-lucide-circle-x";
     heading = details.onCurve ? "On the curve" : "Not on the curve";
     rows.push({ label: "onCurve", value: String(details.onCurve), accent: true });
+  } else if ("der" in details || "signature" in details) {
+    const encoded = "der" in details ? details.der : details.signature;
+    icon = "i-lucide-signature";
+    heading = shortHex(encoded);
+    rows.push(hexRow("der" in details ? "der" : "signature", encoded, true), { label: "bytes", value: String(encoded.length / 2) });
   } else if ("nonce" in details) {
     icon = "i-lucide-dices";
     heading = shortHex(details.nonce);
@@ -888,6 +902,10 @@ function readQuery(query: Readonly<Record<string, unknown>>) {
   }
   if (typeof query.uncompressed === "string") uncompressed.value = query.uncompressed === "true";
   if (sec1 && op?.takes.includes("lowS")) lowS.value = query.lowS === "true";
+  if (sec1 && op?.takes.includes("der")) {
+    if (typeof query.der === "string") der.value = query.der;
+    lax.value = query.lax === "true";
+  }
   if (typeof query.recovery === "string" && /^[0-3]$/u.test(query.recovery)) recovery.value = Number(query.recovery);
   request.value = { operation: current.value, args: toolArgs.value };
 }
@@ -1070,6 +1088,14 @@ const shareLink = computed(() => {
                 <dt><label for="playground-secp-signature">signature</label></dt>
                 <dd><UInput id="playground-secp-signature" v-model="sec1Fields.signature.value" variant="none" :placeholder="`r then s, ${2 * sec1Digits} hex digits`" class="w-full" spellcheck="false" /></dd>
               </div>
+              <div v-if="current.takes.includes('der')">
+                <dt><label for="playground-der">der</label></dt>
+                <dd><UInput id="playground-der" v-model="der" variant="none" placeholder="DER hex without a hash type byte" class="w-full" spellcheck="false" /></dd>
+              </div>
+              <div v-if="current.takes.includes('lax')">
+                <dt><label for="playground-lax">lax</label></dt>
+                <dd><UCheckbox id="playground-lax" v-model="lax" label="Read signatures from before BIP66" /></dd>
+              </div>
               <div v-if="current.takes.includes('recovery')">
                 <dt>recovery</dt>
                 <dd class="playground-sources" role="group" aria-label="Recovery id, 0 to 3">
@@ -1214,6 +1240,13 @@ const shareLink = computed(() => {
               :label="`F${sample.curve.p}`"
               @click="loadCurve(index)"
             />
+          </div>
+          <div v-else-if="current.op === 'from-der'" class="playground-chips" role="group" aria-label="Sample DER signatures">
+            <UButton variant="chip" color="neutral" label="r = 128, s = 1" @click="der = DER_SAMPLE" />
+            <UButton variant="chip" color="neutral" label="extra leading zero" @click="der = '30080203000080020101'" />
+          </div>
+          <div v-else-if="current.op === 'to-der'" class="playground-chips" role="group" aria-label="Sample compact signature">
+            <UButton variant="chip" color="neutral" label="r = 128, s = 1" @click="sec1Fields.signature.value = '80'.padStart(sec1Digits, '0') + '01'.padStart(sec1Digits, '0')" />
           </div>
           <div v-else-if="secp" class="playground-chips" role="group" aria-label="Sample points">
             <UButton v-for="sample in secpSamples" :key="sample.label" variant="chip" color="neutral" :label="sample.label" @click="sample.load()" />

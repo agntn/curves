@@ -117,6 +117,9 @@ const CALLS: ReadonlyArray<[string, Record<string, unknown>]> = [
   ["curves_compute", { ...paar, operation: "double", point: { x: "5", y: "2" } }],
   ["curves_compute", { ...paar, operation: "count", scalre: "3" }],
   ["curves_secp256k1_compute", { operation: "lift", x: g.slice(2) }],
+  ["curves_secp256k1_compute", { operation: "from-der", der: "300702020001020101", lax: true }],
+  ["curves_secp256k1_compute", { operation: "from-der", der: "300702020001020101" }],
+  ["curves_p256_compute", { operation: "to-der", signature: SIGNATURE }],
   ["curves_secp256k1_compute", { operation: "subtract", point: g, other: g }],
   [
     "curves_secp256k1_compute",
