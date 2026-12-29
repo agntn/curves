@@ -3,6 +3,9 @@
  * limits without loading the arithmetic.
  */
 
+/** Bitcoin's script element limit leaves room for historical DER padding. */
+export const MAX_DER_BYTES = 520;
+
 /** Largest p whose points are counted or listed one x at a time. */
 export const MAX_COUNTED_PRIME = 1n << 20n;
 

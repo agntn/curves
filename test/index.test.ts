@@ -61,6 +61,7 @@ describe("@agntn/curves", () => {
       "addPoints",
       "addScalars",
       "convertPoint",
+      "fromDer",
       "invertScalar",
       "isOnCurve",
       "liftX",
@@ -74,6 +75,7 @@ describe("@agntn/curves", () => {
       "signingNonce",
       "subtractPoints",
       "subtractScalars",
+      "toDer",
       "verify",
     ]);
   });
@@ -83,6 +85,7 @@ describe("@agntn/curves", () => {
       "INVALID_POINT",
       "addPoints",
       "convertPoint",
+      "fromDer",
       "isOnCurve",
       "liftX",
       "multiplyGenerator",
@@ -93,6 +96,7 @@ describe("@agntn/curves", () => {
       "sign",
       "signingNonce",
       "subtractPoints",
+      "toDer",
       "verify",
     ]);
   });

@@ -13,24 +13,9 @@ function rowsOf({ params, details }: SecpSample) {
   const input = Object.entries(params)
     .filter(([name]) => name !== "operation")
     .map(([name, value]) => ({ label: name, value: shortPoint(String(value)), full: String(value), accent: false }));
-  const output =
-    details.operation === "lift"
-      ? [
-          { label: "even", value: shortPoint(details.even), full: details.even, accent: true },
-          { label: "odd", value: shortPoint(details.odd), full: details.odd },
-        ]
-      : details.operation === "check"
-        ? [{ label: "onCurve", value: String(details.onCurve), full: String(details.onCurve), accent: true }]
-        : details.operation === "verify"
-          ? [{ label: "valid", value: String(details.valid), full: String(details.valid), accent: true }]
-          : details.operation === "sign"
-            ? [
-                { label: "signature", value: shortPoint(details.signature), full: details.signature, accent: true },
-                { label: "recovery", value: String(details.recovery), full: String(details.recovery) },
-              ]
-            : details.operation === "nonce"
-              ? [{ label: "nonce", value: shortPoint(details.nonce), full: details.nonce, accent: true }]
-              : [{ label: "point", value: shortPoint(details.point), full: details.point, accent: true }];
+  const output = Object.entries(details)
+    .filter(([name]) => name !== "operation" && name !== "publicKey")
+    .map(([name, value], index) => ({ label: name, value: shortPoint(String(value)), full: String(value), accent: index === 0 }));
   return [...input, ...output];
 }
 

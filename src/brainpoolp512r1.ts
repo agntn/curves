@@ -4,6 +4,7 @@ export {
   addPoints,
   brainpoolP512r1,
   convertPoint,
+  fromDer,
   INVALID_POINT,
   isOnCurve,
   liftX,
@@ -14,9 +15,11 @@ export {
   sign,
   signingNonce,
   subtractPoints,
+  toDer,
   verify,
 } from "./core/brainpoolp512r1.ts";
 export type {
+  DerOptions,
   LiftedPoints,
   NonceHash,
   PointEncodingOptions,

@@ -6,6 +6,7 @@
  */
 
 import type { AffinePoint } from "./arithmetic.ts";
+import { fromDer as decodeDer, toDer as encodeDer, type DerOptions } from "./der.ts";
 import { CURVE_HASHES } from "./nonce-hashes.ts";
 import * as sec1 from "./sec1.ts";
 import {
@@ -20,6 +21,7 @@ import {
   type VerifyOptions,
 } from "./sec1.ts";
 
+export type { DerOptions } from "./der.ts";
 export type {
   LiftedPoints,
   NonceHash,
@@ -237,6 +239,27 @@ export function sign(secret: Scalar, options: SignOptions): Signature {
  */
 export function signingNonce(secret: Scalar, options: SignOptions): string {
   return sec1.signingNonce(curve, secret, options);
+}
+
+/**
+ * Unpack DER for `verify` or `recoverPublicKey`.
+ * @param der - Hex without a hash type byte
+ * @param options - Strict by default, lax for historical Bitcoin data
+ * @returns {string} Fixed width r then s, as hex
+ * @throws {RangeError} For malformed input or oversized integers
+ */
+export function fromDer(der: string, options: DerOptions = {}): string {
+  return decodeDer(curve, der, options);
+}
+
+/**
+ * Write DER without changing high s.
+ * @param signature - Fixed width r then s, as hex
+ * @returns {string} DER hex without a hash type byte
+ * @throws {RangeError} For malformed input or oversized integers
+ */
+export function toDer(signature: string): string {
+  return encodeDer(curve, signature);
 }
 
 /**

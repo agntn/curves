@@ -8,7 +8,7 @@
 📈 Elliptic curve math for puzzles and agents. Bring your own a, b and p, or just use secp256k1. You ask for 13 times a point, you get 13 times a point.
 
 > [!CAUTION]
-> **Not audited.** This code has never had a security audit. Do not use it in production, with real funds or with sensitive data. It is meant for agents, puzzles and local experiments only. It comes as is, without warranty of any kind, and the authors are not liable for any loss, as the MIT license states. Anything that matters wants an audited library.
+> **Not audited.** Do not use this code in production, with real funds or with sensitive data. It's for agents, puzzles and local experiments only. The MIT license gives no warranty and disclaims liability for losses. Anything that matters wants an audited library.
 
 ## Why?
 
@@ -57,7 +57,7 @@ Node.js 26 or newer.
 npx @agntn/curves compute log --a 2 --b 2 --p 17 --point '{"x":"5","y":"1"}' --other '{"x":"16","y":"4"}'
 ```
 
-```
+```text
 {"operation":"log","order":"19","scalar":"13"}
 ```
 
@@ -69,7 +69,7 @@ Now something bigger. What's half of G on secp256k1?
 curves secp256k1 multiply --point 0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798 --scalar 7fffffffffffffffffffffffffffffff5d576e7357a4501ddfe92f46681b20a1 --json
 ```
 
-```
+```json
 {
   "operation": "multiply",
   "point": "0200000000000000000000003b78ce563f89a0ed9414f5aa28ad0d96d6795f9c63"
@@ -80,21 +80,21 @@ The scalar is the inverse of 2 mod n. Look at all those zeros in x. Funny, right
 
 ### Commands
 
-| Command                              | Does                                                                       |
-| ------------------------------------ | -------------------------------------------------------------------------- |
-| `curves compute <operation>`         | add, double, negate, multiply, lift, check, order, count, points, log      |
-| `curves secp256k1 <operation>`       | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover |
-| `curves bip340 <operation>`          | keypair, sign, verify                                                      |
-| `curves p256 <operation>`            | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover |
-| `curves p384 <operation>`            | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover |
-| `curves p521 <operation>`            | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover |
-| `curves brainpoolp256r1 <operation>` | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover |
-| `curves brainpoolp384r1 <operation>` | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover |
-| `curves brainpoolp512r1 <operation>` | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover |
-| `curves sr25519 <operation>`         | keypair, sign, verify, derive                                              |
-| `curves ed25519 <operation>`         | keypair, sign, verify                                                      |
-| `curves ed448 <operation>`           | verify                                                                     |
-| `curves mcp`                         | MCP server over stdio                                                      |
+| Command                              | Does                                                                                         |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `curves compute <operation>`         | add, double, negate, multiply, lift, check, order, count, points, log                        |
+| `curves secp256k1 <operation>`       | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover, from-der, to-der |
+| `curves bip340 <operation>`          | keypair, sign, verify                                                                        |
+| `curves p256 <operation>`            | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover, from-der, to-der |
+| `curves p384 <operation>`            | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover, from-der, to-der |
+| `curves p521 <operation>`            | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover, from-der, to-der |
+| `curves brainpoolp256r1 <operation>` | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover, from-der, to-der |
+| `curves brainpoolp384r1 <operation>` | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover, from-der, to-der |
+| `curves brainpoolp512r1 <operation>` | add, subtract, negate, multiply, lift, check, sign, nonce, verify, recover, from-der, to-der |
+| `curves sr25519 <operation>`         | keypair, sign, verify, derive                                                                |
+| `curves ed25519 <operation>`         | keypair, sign, verify                                                                        |
+| `curves ed448 <operation>`           | verify                                                                                       |
+| `curves mcp`                         | MCP server over stdio                                                                        |
 
 Points go in as JSON for `compute`, the same `{"x":…,"y":…}` the tool takes. SEC1 hex goes to `secp256k1`, `p256`, `p384`, `p521`, `brainpoolp256r1`, `brainpoolp384r1` and `brainpoolp512r1`. `--a -3` works, it's reduced mod p. The output is the line a model reads, `--json` makes it pretty.
 
@@ -116,6 +116,8 @@ liftX("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798").odd; /
 ```
 
 That's most of it, really. Generic curves take bigints and give `null` for the point at infinity. secp256k1 takes and gives hex, and so does `@agntn/curves/sr25519`. `@agntn/curves/ed25519` writes points as hex and takes scalars as bigints, since its bytes read little-endian. A point off the curve throws, never a silent wrong answer.
+
+Got a DER signature? On secp256k1, NIST and Brainpool, `verify(fromDer(der), { digest, publicKey })` saves a detour through ASN.1. `toDer(signature)` goes the other way.
 
 Know roughly where `k` lives? `discreteLogInInterval` searches just that stretch on a curve of any size, secp256k1 included.
 

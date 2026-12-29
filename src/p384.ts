@@ -3,6 +3,7 @@
 export {
   addPoints,
   convertPoint,
+  fromDer,
   INVALID_POINT,
   isOnCurve,
   liftX,
@@ -14,9 +15,11 @@ export {
   sign,
   signingNonce,
   subtractPoints,
+  toDer,
   verify,
 } from "./core/p384.ts";
 export type {
+  DerOptions,
   LiftedPoints,
   NonceHash,
   PointEncodingOptions,
